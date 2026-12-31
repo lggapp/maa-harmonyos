@@ -55,7 +55,8 @@ jobs:
         shell: pwsh
         working-directory: MaaFramework
         run: |
-          # 只留鸿蒙控制器，其余平台控制器与语言绑定都关掉，省时间也少依赖
+          # 只留鸿蒙 + Windows/ADB 这些 MAA 会用的控制器。
+          # iOS 要 3rdparty/XDeviceBridge、浏览器要 IXWebSocket，都没随源码打包，必须关。
           cmake --preset "MSVC 2022 ARM" `
             -DCMAKE_SYSTEM_VERSION="10.0.26100.0" `
             -DMAADEPS_TRIPLET="maa-$env:MAADEPS_TRIPLET" `
@@ -63,7 +64,10 @@ jobs:
             -DWITH_NODEJS_BINDING=OFF `
             -DWITH_QUICKJS_BINDING=OFF `
             -DWITH_BROWSER_CONTROLLER=OFF `
-            -DWITH_PLAYCOVER_CONTROLLER=OFF
+            -DWITH_PLAYCOVER_CONTROLLER=OFF `
+            -DWITH_IOS_CONTROLLER=OFF `
+            -DWITH_MACOS_CONTROLLER=OFF `
+            -DWITH_LINUX_CONTROLLER=OFF
 
       - name: Build MaaFramework
         shell: pwsh
