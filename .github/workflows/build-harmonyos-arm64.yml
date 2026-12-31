@@ -10,7 +10,6 @@ on:
 
 env:
   MAA_HASH_VERSION: harmonyos-dev
-  MAADEPS_VERSION: v3.0.2
   MAADEPS_TRIPLET: arm64-windows
 
 jobs:
@@ -45,8 +44,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/maadeps-download.py "$env:MAADEPS_TRIPLET"
-          if (-not (Test-Path "source/MaaUtils/MaaDeps/cmake")) {
-            $tree = (Get-ChildItem "source/MaaUtils/MaaDeps" -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object Name) -join ', '
+          # Windows 包顶层是 msbuild/runtime/tarball/vcpkg/maadeps.cmake，没有 cmake 目录
+          if (-not (Test-Path "source/MaaUtils/MaaDeps/maadeps.cmake")) {
+            $tree = (Get-ChildItem "source/MaaUtils/MaaDeps" -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', '
             throw "MaaDeps 未就位，顶层内容: $tree"
           }
           Write-Host "MaaDeps ready: source/MaaUtils/MaaDeps"
@@ -88,8 +88,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/maadeps-download.py "$env:MAADEPS_TRIPLET"
-          if (-not (Test-Path "src/MaaUtils/MaaDeps/cmake")) {
-            $tree = (Get-ChildItem "src/MaaUtils/MaaDeps" -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object Name) -join ', '
+          if (-not (Test-Path "src/MaaUtils/MaaDeps/maadeps.cmake")) {
+            $tree = (Get-ChildItem "src/MaaUtils/MaaDeps" -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', '
             throw "MaaDeps 未就位，顶层内容: $tree"
           }
           Write-Host "MaaDeps ready: src/MaaUtils/MaaDeps"
