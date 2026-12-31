@@ -38,23 +38,18 @@ jobs:
           cmake --version
           "VS: " + (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationVersion)
 
-      - name: Fetch MaaDeps for MaaFramework
+      - name: Bootstrap MaaDeps (MaaFramework)
         shell: pwsh
+        working-directory: MaaFramework
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $url = "https://github.com/MaaXYZ/MaaDeps/releases/download/$env:MAADEPS_VERSION/MaaDeps-$env:MAADEPS_TRIPLET.tar.xz"
-          $dst = "MaaFramework/source/MaaUtils/MaaDeps"
-          Write-Host "GET $url"
-          curl.exe -fsSL --retry 3 --retry-delay 5 -o deps-fw.tar.xz $url
-          New-Item -ItemType Directory -Force deps-fw | Out-Null
-          tar -xf deps-fw.tar.xz -C deps-fw
-          $inner = Get-ChildItem deps-fw -Directory | Select-Object -First 1
-          if (-not $inner) { throw "MaaDeps 包结构异常，解压后没有目录" }
-          New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item "$($inner.FullName)\*" $dst -Recurse -Force
-          if (-not (Test-Path "$dst\cmake")) { throw "MaaDeps 解压后缺少 cmake 目录，路径 $dst" }
-          Remove-Item deps-fw.tar.xz, deps-fw -Recurse -Force
-          Write-Host "MaaDeps -> $dst OK"
+          python3 tools/maadeps-download.py "$env:MAADEPS_TRIPLET"
+          if (-not (Test-Path "source/MaaUtils/MaaDeps/cmake")) {
+            $tree = (Get-ChildItem "source/MaaUtils/MaaDeps" -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object Name) -join ', '
+            throw "MaaDeps 未就位，顶层内容: $tree"
+          }
+          Write-Host "MaaDeps ready: source/MaaUtils/MaaDeps"
 
       - name: Configure MaaFramework
         shell: pwsh
@@ -86,22 +81,18 @@ jobs:
             exit 1
           }
 
-      - name: Fetch MaaDeps for MAA
+      - name: Bootstrap MaaDeps (MAA)
         shell: pwsh
+        working-directory: MaaAssistantArknights
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $url = "https://github.com/MaaXYZ/MaaDeps/releases/download/$env:MAADEPS_VERSION/MaaDeps-$env:MAADEPS_TRIPLET.tar.xz"
-          $dst = "MaaAssistantArknights/src/MaaUtils/MaaDeps"
-          curl.exe -fsSL --retry 3 --retry-delay 5 -o deps-maa.tar.xz $url
-          New-Item -ItemType Directory -Force deps-maa | Out-Null
-          tar -xf deps-maa.tar.xz -C deps-maa
-          $inner = Get-ChildItem deps-maa -Directory | Select-Object -First 1
-          if (-not $inner) { throw "MaaDeps 包结构异常，解压后没有目录" }
-          New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item "$($inner.FullName)\*" $dst -Recurse -Force
-          if (-not (Test-Path "$dst\cmake")) { throw "MaaDeps 解压后缺少 cmake 目录，路径 $dst" }
-          Remove-Item deps-maa.tar.xz, deps-maa -Recurse -Force
-          Write-Host "MaaDeps -> $dst OK"
+          python3 tools/maadeps-download.py "$env:MAADEPS_TRIPLET"
+          if (-not (Test-Path "src/MaaUtils/MaaDeps/cmake")) {
+            $tree = (Get-ChildItem "src/MaaUtils/MaaDeps" -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object Name) -join ', '
+            throw "MaaDeps 未就位，顶层内容: $tree"
+          }
+          Write-Host "MaaDeps ready: src/MaaUtils/MaaDeps"
 
       - name: Configure MAA
         shell: pwsh
