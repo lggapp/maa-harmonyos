@@ -1,0 +1,26 @@
+{
+    "SR-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["SR-OpenOcr", "SR-Open"]
+    },
+    "SR-Open": {
+        "baseTask": "SS-Open",
+        "postDelay": 5000,
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["SRChapterToSR"]
+    },
+    "SR-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["月行水上", "月行", "水上", "殡仪堂", "殡仪", "仪堂"],
+        "postDelay": 5000,
+        "next": ["SRChapterToSR"]
+    },
+    "SRChapterToSR": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["通学路", "通学", "学路"],
+        "roi": [873, 621, 153, 88],
+        "postDelay": 2000,
+        "next": ["#self", "Stop"]
+    }
+}

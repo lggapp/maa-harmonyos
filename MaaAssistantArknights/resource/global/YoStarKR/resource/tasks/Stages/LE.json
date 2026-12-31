@@ -1,0 +1,10 @@
+{
+    "LE-OpenOcr": {
+        "ocrReplace": [[" ", ""]],
+        "text": ["링거링에코스", "링거링에코즈"]
+    },
+    "LEChapterToLE": {
+        "ocrReplace": [[".*?전당", "붉은노을전당"]],
+        "text": ["붉은노을전당"]
+    }
+}

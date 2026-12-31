@@ -1,0 +1,25 @@
+{
+    "TL-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["TL-OpenOcr", "TL-Open"]
+    },
+    "TL-Open": {
+        "baseTask": "SS-Open",
+        "postDelay": 5000,
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["TLChapterToTL"]
+    },
+    "TL-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["时间啊", "向前", "长冬初青", "世纪之春"],
+        "postDelay": 5000,
+        "next": ["TLChapterToTL"]
+    },
+    "TLChapterToTL": {
+        "action": "ClickSelf",
+        "template": ["TLChapterToTL.png", "TLChapterToTL2.png"],
+        "roi": [410, 571, 237, 149],
+        "postDelay": 2000,
+        "next": ["#self", "Stop"]
+    }
+}

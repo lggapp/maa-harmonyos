@@ -1,0 +1,26 @@
+{
+    "OS-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["OS-OpenOcr", "OS-Open"]
+    },
+    "OS-Open": {
+        "baseTask": "SS-Open",
+        "postDelay": 3000,
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["OSChapterToOS"]
+    },
+    "OS-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "postDelay": 3000,
+        "text": ["雪山降临1101", "变革之路", "喀兰之心"],
+        "next": ["OSChapterToOS"]
+    },
+    "OSChapterToOS": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["圣巡之旅"],
+        "postDelay": 2000,
+        "roi": [878, 592, 104, 33],
+        "next": ["#self", "Stop"]
+    }
+}

@@ -1,0 +1,57 @@
+{
+    "AS-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["AS-OpenOcr", "AS-Open"]
+    },
+    "AS-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["ASChapterToAS"]
+    },
+    "AS-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": [
+            "太阳甩在身后",
+            "太阳",
+            "阳甩",
+            "甩在",
+            "在身",
+            "身后",
+            "市民花园",
+            "市民",
+            "民花",
+            "花园",
+            "丰获集会",
+            "丰获",
+            "获集",
+            "集会",
+            "藏珍宝库",
+            "藏珍",
+            "珍宝",
+            "宝库"
+        ],
+        "next": ["ASChapterToAS"]
+    },
+    "ASChapterToAS": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": [
+            "市民花园",
+            "市民",
+            "民花",
+            "花园",
+            "丰获集会",
+            "丰获",
+            "获集",
+            "集会",
+            "藏珍宝库",
+            "藏珍",
+            "珍宝",
+            "宝库"
+        ],
+        "preDelay": 3000,
+        "postDelay": 2000,
+        "roi": [1025, 381, 214, 149],
+        "next": ["#self", "Stop"]
+    }
+}

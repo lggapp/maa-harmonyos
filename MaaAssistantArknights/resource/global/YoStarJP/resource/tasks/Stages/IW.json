@@ -1,0 +1,9 @@
+{
+    "IW-OpenOcr": {
+        "text": ["将進酒"]
+    },
+    "IWChapterToIW": {
+        "algorithm": "OcrDetect",
+        "text": ["三山奇聞"]
+    }
+}

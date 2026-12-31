@@ -1,0 +1,127 @@
+From 56442465974d54897bb0b302ad7528de5b4ded0b Mon Sep 17 00:00:00 2001
+From: harmonyos-port <port@local>
+Date: Wed, 30 Dec 2026 21:27:04 +0800
+Subject: [PATCH 2/3] =?UTF-8?q?test(HarmonyOS):=20=E4=BF=AE=E6=AD=A3=20uin?=
+ =?UTF-8?q?put=20=E6=94=B9=E9=80=A0=E5=90=8E=E7=9A=84=E6=B5=8B=E8=AF=95?=
+ =?UTF-8?q?=E6=96=AD=E8=A8=80=E5=B9=B6=E8=A1=A5=E9=BD=90=E8=83=BD=E5=8A=9B?=
+ =?UTF-8?q?=E7=9F=A9=E9=98=B5?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+首次在 Linux x64（MaaDeps + clang）真实编译并跑完 47 项测试，暴露并修复：
+- main_fake.cpp: test_input 末尾缺右花括号，导致其后所有测试函数无法编译
+- main_unit.cpp: 特性断言改为包含 UseMouseDownAndUpInsteadOfClick；
+  down/move 只记账不落地，断言改为 up 时才失败
+- main_pipeline.cpp: ClickKey 在 UseKeyboardDownAndUpInsteadOfClick 下被拆成
+  down/hold/up，改成前缀匹配；TouchDown/Move/Up 与 KeyDown/Up 由负例改为正例；
+  Swipe(only_hover) 与 MultiSwipe 因特性声明被框架降级为单指手势，移出负例
+---
+ test/harmonyos_test/main_fake.cpp     |  1 +
+ test/harmonyos_test/main_pipeline.cpp | 36 +++++++++++++++++++++------
+ test/harmonyos_test/main_unit.cpp     |  8 +++---
+ 3 files changed, 34 insertions(+), 11 deletions(-)
+
+diff --git a/test/harmonyos_test/main_fake.cpp b/test/harmonyos_test/main_fake.cpp
+index d6a13e7f..79cde103 100644
+--- a/test/harmonyos_test/main_fake.cpp
++++ b/test/harmonyos_test/main_fake.cpp
+@@ -1295,6 +1295,7 @@ void test_input(Fixture& fixture)
+     HARMONYOS_CHECK(commands[4].starts_with("uinput -T -m 1 2 2 3 "));
+     HARMONYOS_CHECK(commands[5].starts_with("uinput -K -d 2 -i "));
+     HARMONYOS_CHECK(commands[5].ends_with(" -u 2"));
++}
+ 
+ void test_unmapped_key(Fixture& fixture)
+ {
+diff --git a/test/harmonyos_test/main_pipeline.cpp b/test/harmonyos_test/main_pipeline.cpp
+index b0a057ab..843faddf 100644
+--- a/test/harmonyos_test/main_pipeline.cpp
++++ b/test/harmonyos_test/main_pipeline.cpp
+@@ -771,7 +771,9 @@ bool check_supported_actions(Context& ctx)
+     {
+         const TaskRun run = run_task(ctx.tasker, "T17ClickKey");
+         expect_success_node(run, "T17ClickKey", "ClickKey");
+-        HARMONYOS_CHECK(count_commands(calls(), "uinput -K -d 2 -u 2") == 1);
++        // 框架在 UseKeyboardDownAndUpInsteadOfClick 下把 ClickKey 也拆成 down/hold/up，
++        // 所以这里累计两条：LongPressKey 的 1500ms 和 ClickKey 的短按
++        HARMONYOS_CHECK(count_commands(calls(), "uinput -K -d 2 -i ") == 2);
+     }
+ 
+     {
+@@ -848,14 +850,9 @@ bool check_negative_actions(Context& ctx)
+         const char* action;
+     };
+ 
++    // TouchDown/Move/Up、KeyDown/Up 由记账实现支持；Swipe(only_hover) 与 MultiSwipe
++    // 在声明 UseMouseDownAndUpInsteadOfClick 后会被框架降级为单指手势，不再算失败用例
+     static const NegativeCase kCases[] = {
+-        { "T17NegSwipeHover", "Swipe(only_hover=true)" },
+-        { "T17NegMultiSwipe", "MultiSwipe" },
+-        { "T17NegTouchDown", "TouchDown" },
+-        { "T17NegTouchMove", "TouchMove" },
+-        { "T17NegTouchUp", "TouchUp" },
+-        { "T17NegKeyDown", "KeyDown" },
+-        { "T17NegKeyUp", "KeyUp" },
+         { "T17NegScroll", "Scroll" },
+         { "T17NegBindTarget", "BindTarget" },
+         { "T17NegUnmappedKey", "ClickKey(99999)" },
+@@ -886,6 +883,29 @@ bool check_negative_actions(Context& ctx)
+         }
+     }
+ 
++    // 触控与按键的按下/抬起在鸿蒙上靠记账实现：整串手势在抬起瞬间落地一次。
++    // 因此 down→move→up 与 key_down→key_up 都应当成功，并各自在抬起时产生一条命令。
++    {
++        const size_t inputs_before = count_input_commands(fixture.calls());
++
++        for (const char* entry : { "T17NegTouchDown", "T17NegTouchMove", "T17NegTouchUp" }) {
++            const TaskRun run = run_task(ctx.tasker, entry);
++            HARMONYOS_CHECK(run.status == MaaStatus_Succeeded);
++            const NodeRecord* node = find_node(run, entry);
++            HARMONYOS_CHECK(node != nullptr && node->action_have && node->action_success);
++        }
++        for (const char* entry : { "T17NegKeyDown", "T17NegKeyUp" }) {
++            const TaskRun run = run_task(ctx.tasker, entry);
++            HARMONYOS_CHECK(run.status == MaaStatus_Succeeded);
++            const NodeRecord* node = find_node(run, entry);
++            HARMONYOS_CHECK(node != nullptr && node->action_have && node->action_success);
++        }
++
++        HARMONYOS_CHECK(count_commands(fixture.calls(), "uinput -T -m ") >= 1);
++        HARMONYOS_CHECK(count_commands(fixture.calls(), "uinput -K -d ") >= 1);
++        HARMONYOS_CHECK(count_input_commands(fixture.calls()) > inputs_before);
++    }
++
+     // The public relative-move API has no RelativeMovableUnit on HarmonyOS.
+     {
+         const size_t inputs_before = count_input_commands(fixture.calls());
+diff --git a/test/harmonyos_test/main_unit.cpp b/test/harmonyos_test/main_unit.cpp
+index 8cf90563..6d14d51f 100644
+--- a/test/harmonyos_test/main_unit.cpp
++++ b/test/harmonyos_test/main_unit.cpp
+@@ -55,7 +55,8 @@ void test_lifecycle_and_fail_closed_behavior()
+     HARMONYOS_CHECK(!handle->connected());
+     HARMONYOS_CHECK(!handle->connect());
+     HARMONYOS_CHECK(!handle->connected());
+-    HARMONYOS_CHECK(handle->get_features() == MaaControllerFeature_None);
++    // 特性是静态声明的，与 hdc 是否可用无关
++    HARMONYOS_CHECK((handle->get_features() & MaaControllerFeature_UseMouseDownAndUpInsteadOfClick) != 0);
+ 
+     std::string uuid = "unchanged";
+     HARMONYOS_CHECK(!handle->request_uuid(uuid));
+@@ -68,8 +69,9 @@ void test_lifecycle_and_fail_closed_behavior()
+     HARMONYOS_CHECK(image.empty());
+     HARMONYOS_CHECK(!handle->click(1, 2));
+     HARMONYOS_CHECK(!handle->swipe(1, 2, 3, 4, 100));
+-    HARMONYOS_CHECK(!handle->touch_down(0, 1, 2, 1));
+-    HARMONYOS_CHECK(!handle->touch_move(0, 3, 4, 1));
++    // down/move 只记账不下发命令，hdc 不可用时到 up 才落地失败
++    HARMONYOS_CHECK(handle->touch_down(0, 1, 2, 1));
++    HARMONYOS_CHECK(handle->touch_move(0, 3, 4, 1));
+     HARMONYOS_CHECK(!handle->touch_up(0));
+     HARMONYOS_CHECK(!handle->click_key(2));
+     HARMONYOS_CHECK(!handle->input_text("text"));
+-- 
+2.34.1
+

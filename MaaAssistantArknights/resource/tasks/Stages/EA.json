@@ -1,0 +1,25 @@
+{
+    "EA-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["EA-OpenOcr", "EA-Open"]
+    },
+    "EA-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["EAChapterToEA"]
+    },
+    "EA-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["挽歌燃烧殆尽", "将熄的火"],
+        "next": ["EAChapterToEA"]
+    },
+    "EAChapterToEA": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["摇", "影"],
+        "preDelay": 3000,
+        "postDelay": 2000,
+        "roi": [1097, 492, 115, 45],
+        "next": ["#self", "Stop"]
+    }
+}

@@ -1,0 +1,26 @@
+{
+    "TA-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["TA-OpenOcr", "TA-Open"]
+    },
+    "TA-Open": {
+        "baseTask": "SS-Open",
+        "postDelay": 3000,
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["TAChapterToTA"]
+    },
+    "TA-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "postDelay": 3000,
+        "text": ["辞岁行", "望春遗事", "待笔新篇"],
+        "next": ["TAChapterToTA"]
+    },
+    "TAChapterToTA": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["霜秋实录"],
+        "postDelay": 2000,
+        "roi": [993, 418, 89, 35],
+        "next": ["#self", "Stop"]
+    }
+}

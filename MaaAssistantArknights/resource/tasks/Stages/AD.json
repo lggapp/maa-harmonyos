@@ -1,0 +1,25 @@
+{
+    "AD-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["AD-OpenOcr", "AD-Open"]
+    },
+    "AD-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["ADChapterToAD"]
+    },
+    "AD-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["红丝绒", "为戏剧", "为永恒"],
+        "next": ["ADChapterToAD"]
+    },
+    "ADChapterToAD": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["演出开始"],
+        "preDelay": 4000,
+        "postDelay": 2000,
+        "roi": [1053, 402, 200, 127],
+        "next": ["#self", "Stop"]
+    }
+}

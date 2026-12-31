@@ -1,0 +1,24 @@
+{
+    "NL-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["NL-OpenOcr", "NL-Open"]
+    },
+    "NL-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["NLChapterToNL"]
+    },
+    "NL-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["长夜临光", "零号地块", "城市霓虹"],
+        "next": ["NLChapterToNL"]
+    },
+    "NLChapterToNL": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["大骑士领"],
+        "postDelay": 2000,
+        "roi": [998, 346, 282, 191],
+        "next": ["#self", "Stop"]
+    }
+}

@@ -1,0 +1,9 @@
+{
+    "CV-OpenOcr": {
+        "text": ["Catastrophes", "Vultures", "Black Landship"]
+    },
+    "CVChapterToCV": {
+        "text": ["ANEMIC", "PLATFORM"],
+        "roi": [1087, 434, 128, 57]
+    }
+}

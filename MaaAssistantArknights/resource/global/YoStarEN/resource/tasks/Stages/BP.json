@@ -1,0 +1,8 @@
+{
+    "BP-OpenOcr": {
+        "text": ["Path", "Life", "Fortify", "Defense"]
+    },
+    "BPChapterToBP": {
+        "text": ["Deploy", "DEPLOY", "Beacons", "BEACONS"]
+    }
+}

@@ -1,0 +1,110 @@
+From 5c0d032c26543b442eadd87a6e9a8d1af8b1c9f2 Mon Sep 17 00:00:00 2001
+From: harmonyos-port <port@local>
+Date: Wed, 30 Dec 2026 20:37:58 +0800
+Subject: [PATCH] =?UTF-8?q?feat(harmonyos):=20=E6=8E=A5=E5=85=A5=20MaaHarm?=
+ =?UTF-8?q?onyOSControlUnit=20=E5=B9=B6=E6=94=AF=E6=8C=81=20config.json=20?=
+ =?UTF-8?q?=E9=85=8D=E7=BD=AE=20extras?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+1. MaaFwController: ControlUnitType 增加 MaaHarmonyOSControlUnit，枚举名与
+   MaaFramework 库名一致（json 序列化据此取库名）；新增 6 参 Create 调用
+   MaaHarmonyOSControlUnitCreate(hdc_path, hdc_serial, screencap, input, config, agent)。
+2. GeneralConfig: config.json 的 connection 项新增 extras 字段解析，
+   免去必须调用 AsstSetConnectionExtras 才能传 control_unit/hdc_path 的限制。
+---
+ src/MaaCore/Config/GeneralConfig.cpp       |  7 ++++
+ src/MaaCore/Controller/MaaFwController.cpp | 43 ++++++++++++++++++++++
+ src/MaaCore/Controller/MaaFwController.h   |  3 +-
+ 3 files changed, 52 insertions(+), 1 deletion(-)
+
+diff --git a/src/MaaCore/Config/GeneralConfig.cpp b/src/MaaCore/Config/GeneralConfig.cpp
+index 3b3db6a..03f70bb 100644
+--- a/src/MaaCore/Config/GeneralConfig.cpp
++++ b/src/MaaCore/Config/GeneralConfig.cpp
+@@ -97,6 +97,13 @@ bool asst::GeneralConfig::parse(const json::value& json)
+         adb.event_id = cfg_json.get("eventId", base_cfg.event_id);
+         adb.back_to_home = cfg_json.get("back_to_home", base_cfg.back_to_home);
+         adb.fps = cfg_json.get("fps", base_cfg.fps);
++        // MaaFw 控制单元的连接参数（control_unit / hdc_path / hdc_serial 等）可直接写在
++        // resource/config.json 的 connection 项里，免去调用 AsstSetConnectionExtras
++        if (auto extras_json = cfg_json.find<json::object>("extras")) {
++            adb.extras = *extras_json;
++        } else {
++            adb.extras = base_cfg.extras;
++        }
+     }
+ 
+     return true;
+diff --git a/src/MaaCore/Controller/MaaFwController.cpp b/src/MaaCore/Controller/MaaFwController.cpp
+index 5765d29..333fab7 100644
+--- a/src/MaaCore/Controller/MaaFwController.cpp
++++ b/src/MaaCore/Controller/MaaFwController.cpp
+@@ -140,6 +140,49 @@ bool MaaFwController::connect_with_extras(
+         m_esc_keycode = 1; // KEY_ESC defined in <linux/input-event-codes.h>
+         unit_handle = create_func(config_json.dumps().c_str());
+     } break;
++    case ControlUnitType::MaaHarmonyOSControlUnit: {
++        // 鸿蒙控制单元的 Create 是多参数形式（hdc 路径 + 序列号 + 截图/输入方式），
++        // 不能复用 MaaLinuxControlUnitCreate 的单参签名。
++        auto create_func = get_function<MaaFwControlUnitAPI*(
++            const char*,
++            const char*,
++            uint64_t,
++            uint64_t,
++            const char*,
++            const char*)>("MaaHarmonyOSControlUnitCreate");
++        if (!create_func) {
++            LogError << "MaaHarmonyOSControlUnitCreate function not found?!";
++            break;
++        }
++
++        const auto string_extra = [&extras](const char* key, const std::string& fallback) -> std::string {
++            const auto* val = extras.find_value(std::string { key });
++            if (val && val->is_string()) {
++                return val->as_string();
++            }
++            return fallback;
++        };
++
++        // 默认值对应 MaaHarmonyOSScreencapMethod_SnapshotDisplayAndRecv / MaaHarmonyOSInputMethod_HdcShell
++        const uint64_t screencap_methods =
++            static_cast<uint64_t>(extras.get("screencap_methods", static_cast<int>(1)));
++        const uint64_t input_methods = static_cast<uint64_t>(extras.get("input_methods", static_cast<int>(1)));
++
++        // adb_path / address 在鸿蒙下分别是 hdc 路径与设备序列号，extras 可覆盖
++        const std::string hdc_path = string_extra("hdc_path", adb_path);
++        const std::string hdc_serial = string_extra("hdc_serial", address);
++        const std::string agent_path = string_extra("agent_path", std::string { });
++
++        LogInfo << "Creating MaaHarmonyOSControlUnit" << VAR(hdc_path) << VAR(hdc_serial) << VAR(screencap_methods)
++                << VAR(input_methods);
++        unit_handle = create_func(
++            hdc_path.c_str(),
++            hdc_serial.c_str(),
++            screencap_methods,
++            input_methods,
++            extras.dumps().c_str(),
++            agent_path.c_str());
++    } break;
+     }
+ 
+     if (!unit_handle) {
+diff --git a/src/MaaCore/Controller/MaaFwController.h b/src/MaaCore/Controller/MaaFwController.h
+index 9d7764d..77b1c15 100644
+--- a/src/MaaCore/Controller/MaaFwController.h
++++ b/src/MaaCore/Controller/MaaFwController.h
+@@ -76,7 +76,8 @@ private:
+     {
+         MaaAndroidNativeControlUnit,
+         MaaLinuxControlUnit,
+-        MEOJSON_ENUM_RANGE(MaaAndroidNativeControlUnit, MaaLinuxControlUnit)
++        MaaHarmonyOSControlUnit,
++        MEOJSON_ENUM_RANGE(MaaAndroidNativeControlUnit, MaaHarmonyOSControlUnit)
+     };
+ 
+     bool init_library(ControlUnitType control_unit_type);
+-- 
+2.34.1
+

@@ -1,0 +1,9 @@
+{
+    "SL-OpenOcr": {
+        "ocrReplace": [[" ", ""]],
+        "text": ["화산의꿈여행"]
+    },
+    "SLChapterToSL": {
+        "text": ["온천", "휴가"]
+    }
+}

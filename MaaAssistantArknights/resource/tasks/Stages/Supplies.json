@@ -1,0 +1,122 @@
+{
+    "Resource-CE": {
+        "baseTask": "ResourceStages",
+        "next": ["Resource@StageCE", "Resource-CE@SwipeToTheLeft"]
+    },
+    "Resource-LS": {
+        "baseTask": "ResourceStages",
+        "next": ["Resource@StageLS"]
+    },
+    "Resource-CA": {
+        "baseTask": "ResourceStages",
+        "next": ["Resource@StageCA", "Resource-CA@SwipeToTheLeft"]
+    },
+    "Resource-AP": {
+        "baseTask": "ResourceStages",
+        "next": ["Resource@StageAP", "Resource-AP@SwipeToTheLeft"]
+    },
+    "Resource-SK": {
+        "baseTask": "ResourceStages",
+        "next": ["Resource@StageSK", "Resource-SK@SwipeToTheLeft"]
+    },
+    "Resource@Stage": {
+        "algorithm": "JustReturn",
+        "action": "Stop",
+        "next": []
+    },
+    "PR-A-1": {
+        "baseTask": "ResourceStages",
+        "Doc": "医疗/重装",
+        "next": ["PR-A-1@StagePR-A", "PR-A-1@SwipeToTheRight"]
+    },
+    "PR-A-2": {
+        "baseTask": "ResourceStages",
+        "next": ["PR-A-2@StagePR-A", "PR-A-2@SwipeToTheRight"]
+    },
+    "PR-B-1": {
+        "baseTask": "ResourceStages",
+        "Doc": "术士/狙击",
+        "next": ["PR-B-1@StagePR-B", "PR-B-1@SwipeToTheRight"]
+    },
+    "PR-B-2": {
+        "baseTask": "ResourceStages",
+        "next": ["PR-B-2@StagePR-B", "PR-B-2@SwipeToTheRight"]
+    },
+    "PR-C-1": {
+        "baseTask": "ResourceStages",
+        "Doc": "先锋/辅助",
+        "next": ["PR-C-1@StagePR-C", "PR-C-1@SwipeToTheRight"]
+    },
+    "PR-C-2": {
+        "baseTask": "ResourceStages",
+        "next": ["PR-C-2@StagePR-C", "PR-C-2@SwipeToTheRight"]
+    },
+    "PR-D-1": {
+        "baseTask": "ResourceStages",
+        "Doc": "近卫/特种",
+        "next": ["PR-D-1@StagePR-D", "PR-D-1@SwipeToTheRight"]
+    },
+    "PR-D-2": {
+        "baseTask": "ResourceStages",
+        "next": ["PR-D-2@StagePR-D", "PR-D-2@SwipeToTheRight"]
+    },
+    "StageCE": {
+        "baseTask": "StageEntries"
+    },
+    "StageLS": {
+        "baseTask": "StageEntries"
+    },
+    "StageCA": {
+        "baseTask": "StageEntries"
+    },
+    "StageAP": {
+        "baseTask": "StageEntries"
+    },
+    "StageSK": {
+        "baseTask": "StageEntries"
+    },
+    "StagePR-A": {
+        "baseTask": "StageEntries"
+    },
+    "StagePR-B": {
+        "baseTask": "StageEntries"
+    },
+    "StagePR-C": {
+        "baseTask": "StageEntries"
+    },
+    "StagePR-D": {
+        "baseTask": "StageEntries"
+    },
+    "PR-A-1@Stage": {
+        "baseTask": "ChipStageLevel1",
+        "text": ["PR-A-1"]
+    },
+    "PR-A-2@Stage": {
+        "baseTask": "ChipStageLevel2",
+        "text": ["PR-A-2"]
+    },
+    "PR-B-1@Stage": {
+        "baseTask": "ChipStageLevel1",
+        "text": ["PR-B-1"]
+    },
+    "PR-B-2@Stage": {
+        "baseTask": "ChipStageLevel2",
+        "text": ["PR-B-2"]
+    },
+    "PR-C-1@Stage": {
+        "baseTask": "ChipStageLevel1",
+        "text": ["PR-C-1"]
+    },
+    "PR-C-2@Stage": {
+        "baseTask": "ChipStageLevel2",
+        "text": ["PR-C-2"]
+    },
+    "PR-D-1@Stage": {
+        "baseTask": "ChipStageLevel1",
+        "text": ["PR-D-1"]
+    },
+    "PR-D-2@Stage": {
+        "baseTask": "ChipStageLevel2",
+        "text": ["PR-D-2"]
+    }
+}

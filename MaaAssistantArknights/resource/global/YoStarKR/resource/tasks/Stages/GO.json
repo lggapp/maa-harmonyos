@@ -1,0 +1,9 @@
+{
+    "GO-OpenOcr": {
+        "ocrReplace": [[" ", ""]],
+        "text": ["위대한", "서곡의", "의끝"]
+    },
+    "GOChapterToGO": {
+        "text": ["무명", "공훈"]
+    }
+}

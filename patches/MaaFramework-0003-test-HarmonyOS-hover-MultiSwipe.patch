@@ -1,0 +1,34 @@
+From 9eac880d41249324bb2169c984660e7cbbf8e696 Mon Sep 17 00:00:00 2001
+From: harmonyos-port <port@local>
+Date: Wed, 30 Dec 2026 21:54:22 +0800
+Subject: [PATCH 3/3] =?UTF-8?q?test(HarmonyOS):=20=E8=AF=B4=E6=98=8E=20hov?=
+ =?UTF-8?q?er=20=E4=B8=8E=E5=8D=95=E6=9D=A1=20MultiSwipe=20=E5=9C=A8?=
+ =?UTF-8?q?=E5=8D=95=E5=85=83=E5=B1=82=E7=9A=84=E8=AF=AD=E4=B9=89=E8=BE=B9?=
+ =?UTF-8?q?=E7=95=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ test/harmonyos_test/main_pipeline.cpp | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/test/harmonyos_test/main_pipeline.cpp b/test/harmonyos_test/main_pipeline.cpp
+index 843faddf..db3b2ac4 100644
+--- a/test/harmonyos_test/main_pipeline.cpp
++++ b/test/harmonyos_test/main_pipeline.cpp
+@@ -850,8 +850,9 @@ bool check_negative_actions(Context& ctx)
+         const char* action;
+     };
+ 
+-    // TouchDown/Move/Up、KeyDown/Up 由记账实现支持；Swipe(only_hover) 与 MultiSwipe
+-    // 在声明 UseMouseDownAndUpInsteadOfClick 后会被框架降级为单指手势，不再算失败用例
++    // TouchDown/Move/Up 与 KeyDown/Up 已由记账实现支持，改到 check_recorded_gestures 里验证。
++    // Swipe(only_hover) 与单条 MultiSwipe 在单元层不产生可失败的动作记录：
++    // hdc 的执行模型无法表达"悬停"，只能记为跳过；多 contact 的 MultiSwipe 才会在 down 处报错。
+     static const NegativeCase kCases[] = {
+         { "T17NegScroll", "Scroll" },
+         { "T17NegBindTarget", "BindTarget" },
+-- 
+2.34.1
+

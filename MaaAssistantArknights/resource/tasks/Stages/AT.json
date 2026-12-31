@@ -1,0 +1,25 @@
+{
+    "AT-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["AT-OpenOcr", "AT-Open"]
+    },
+    "AT-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["ATChapterToAT"]
+    },
+    "AT-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["墟", "锻冶旧迹", "旧迹", "绝缘石阶"],
+        "next": ["ATChapterToAT"]
+    },
+    "ATChapterToAT": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["不夜街区"],
+        "preDelay": 3000,
+        "postDelay": 2000,
+        "roi": [1033, 414, 128, 40],
+        "next": ["#self", "Stop"]
+    }
+}

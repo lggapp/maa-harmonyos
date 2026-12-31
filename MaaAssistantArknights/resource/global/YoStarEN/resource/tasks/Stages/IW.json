@@ -1,0 +1,10 @@
+{
+    "IW-OpenOcr": {
+        "text": ["Invitation to Wine"]
+    },
+    "IWChapterToIW": {
+        "algorithm": "OcrDetect",
+        "text": ["TALES OF", "THREE-MOUNTAINS"],
+        "roi": [856, 511, 247, 159]
+    }
+}

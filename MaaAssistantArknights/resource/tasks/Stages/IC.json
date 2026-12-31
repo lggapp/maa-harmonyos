@@ -1,0 +1,22 @@
+{
+    "IC-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["IC-OpenOcr", "IC-Open"]
+    },
+    "IC-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["ICChapterToIC"]
+    },
+    "IC-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["理想城", "文化冲击", "升降梯整备"],
+        "next": ["ICChapterToIC"]
+    },
+    "ICChapterToIC": {
+        "action": "ClickSelf",
+        "roi": [1028, 402, 223, 126],
+        "postDelay": 2000,
+        "next": ["#self", "Stop"]
+    }
+}

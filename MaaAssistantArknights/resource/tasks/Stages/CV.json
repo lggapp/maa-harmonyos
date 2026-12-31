@@ -1,0 +1,25 @@
+{
+    "CV-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["CV-OpenOcr", "CV-Open"]
+    },
+    "CV-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["CVChapterToCV"]
+    },
+    "CV-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["不义之财", "黑色舰船"],
+        "next": ["CVChapterToCV"]
+    },
+    "CVChapterToCV": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["苍白", "平台"],
+        "preDelay": 1000,
+        "postDelay": 2000,
+        "roi": [1092, 438, 118, 36],
+        "next": ["#self", "Stop"]
+    }
+}

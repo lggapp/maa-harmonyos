@@ -1,0 +1,26 @@
+{
+    "ME-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["ME-OpenOcr", "ME-Open"]
+    },
+    "ME-Open": {
+        "baseTask": "SS-Open",
+        "postDelay": 3000,
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["MEChapterToME"]
+    },
+    "ME-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "postDelay": 3000,
+        "text": ["雅赛努斯", "复仇记", "街头戏剧"],
+        "next": ["MEChapterToME"]
+    },
+    "MEChapterToME": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["神殿仪式"],
+        "postDelay": 2000,
+        "roi": [1126, 382, 99, 33],
+        "next": ["#self", "Stop"]
+    }
+}

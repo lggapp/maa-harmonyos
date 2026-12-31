@@ -1,0 +1,24 @@
+{
+    "IW-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["IW-OpenOcr", "IW-Open"]
+    },
+    "IW-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["IWChapterToIW"]
+    },
+    "IW-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["将进酒", "一十八峰"],
+        "next": ["IWChapterToIW"]
+    },
+    "IWChapterToIW": {
+        "action": "ClickSelf",
+        "algorithm": "OcrDetect",
+        "text": ["三山奇闻"],
+        "roi": [890, 517, 210, 134],
+        "postDelay": 2000,
+        "next": ["#self", "Stop"]
+    }
+}

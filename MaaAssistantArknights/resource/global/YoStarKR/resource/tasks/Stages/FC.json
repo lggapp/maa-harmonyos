@@ -1,0 +1,9 @@
+{
+    "FC-OpenOcr": {
+        "ocrReplace": [[" ", ""]],
+        "text": ["불로비춰주소서"]
+    },
+    "FCChapterToFC": {
+        "text": ["안갯속", "늪지대"]
+    }
+}

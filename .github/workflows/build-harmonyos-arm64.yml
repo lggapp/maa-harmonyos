@@ -1,0 +1,169 @@
+name: Build MAA HarmonyOS (Windows ARM64)
+
+# 在 GitHub Actions 上产出可用的 Windows ARM64 包：
+#   MaaFramework 侧编出 MaaHarmonyOSControlUnit.dll（uinput 输入层）
+#   MAA 侧编出 MaaCore + WPF 界面，并把控制单元合并进安装目录
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+env:
+  MAA_HASH_VERSION: harmonyos-dev
+  MAADEPS_VERSION: v3.0.2
+  MAADEPS_TRIPLET: arm64-windows
+
+jobs:
+  build:
+    name: Build win-arm64
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      # MAA 的 CMakePresets 写死 "Visual Studio 18 2026"，这个镜像自带；
+      # 26100 SDK 是 -DCMAKE_SYSTEM_VERSION 的前提
+      - name: Setup Windows SDK 26100
+        uses: GuillaumeFalourd/setup-windows10-sdk-action@v2.5
+        with:
+          sdk-version: 26100
+
+      - name: Show toolchain versions
+        shell: pwsh
+        run: |
+          cmake --version
+          "VS: " + (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationVersion)
+
+      - name: Fetch MaaDeps for MaaFramework
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/MaaXYZ/MaaDeps/releases/download/$env:MAADEPS_VERSION/MaaDeps-$env:MAADEPS_TRIPLET.tar.xz"
+          $dst = "MaaFramework/source/MaaUtils/MaaDeps"
+          Write-Host "GET $url"
+          curl.exe -fsSL --retry 3 --retry-delay 5 -o deps-fw.tar.xz $url
+          New-Item -ItemType Directory -Force deps-fw | Out-Null
+          tar -xf deps-fw.tar.xz -C deps-fw
+          $inner = Get-ChildItem deps-fw -Directory | Select-Object -First 1
+          if (-not $inner) { throw "MaaDeps 包结构异常，解压后没有目录" }
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$($inner.FullName)\*" $dst -Recurse -Force
+          if (-not (Test-Path "$dst\cmake")) { throw "MaaDeps 解压后缺少 cmake 目录，路径 $dst" }
+          Remove-Item deps-fw.tar.xz, deps-fw -Recurse -Force
+          Write-Host "MaaDeps -> $dst OK"
+
+      - name: Configure MaaFramework
+        shell: pwsh
+        working-directory: MaaFramework
+        run: |
+          # 只留鸿蒙控制器，其余平台控制器与语言绑定都关掉，省时间也少依赖
+          cmake --preset "MSVC 2022 ARM" `
+            -DCMAKE_SYSTEM_VERSION="10.0.26100.0" `
+            -DMAADEPS_TRIPLET="maa-$env:MAADEPS_TRIPLET" `
+            -DMAA_HASH_VERSION="$env:MAA_HASH_VERSION" `
+            -DWITH_NODEJS_BINDING=OFF `
+            -DWITH_QUICKJS_BINDING=OFF `
+            -DWITH_BROWSER_CONTROLLER=OFF `
+            -DWITH_PLAYCOVER_CONTROLLER=OFF
+
+      - name: Build MaaFramework
+        shell: pwsh
+        working-directory: MaaFramework
+        run: cmake --build build --preset "MSVC 2022 ARM - RelWithDebInfo" -j $env:NUMBER_OF_PROCESSORS
+
+      - name: Install MaaFramework
+        shell: pwsh
+        working-directory: MaaFramework
+        run: |
+          cmake --install build --prefix install --config RelWithDebInfo
+          if (-not (Test-Path "install/bin/MaaHarmonyOSControlUnit.dll")) {
+            Write-Host "::error::没有生成 MaaHarmonyOSControlUnit.dll，检查 WITH_HARMONYOS_CONTROLLER"
+            Get-ChildItem install/bin -Filter *.dll | Select-Object Name
+            exit 1
+          }
+
+      - name: Fetch MaaDeps for MAA
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/MaaXYZ/MaaDeps/releases/download/$env:MAADEPS_VERSION/MaaDeps-$env:MAADEPS_TRIPLET.tar.xz"
+          $dst = "MaaAssistantArknights/src/MaaUtils/MaaDeps"
+          curl.exe -fsSL --retry 3 --retry-delay 5 -o deps-maa.tar.xz $url
+          New-Item -ItemType Directory -Force deps-maa | Out-Null
+          tar -xf deps-maa.tar.xz -C deps-maa
+          $inner = Get-ChildItem deps-maa -Directory | Select-Object -First 1
+          if (-not $inner) { throw "MaaDeps 包结构异常，解压后没有目录" }
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$($inner.FullName)\*" $dst -Recurse -Force
+          if (-not (Test-Path "$dst\cmake")) { throw "MaaDeps 解压后缺少 cmake 目录，路径 $dst" }
+          Remove-Item deps-maa.tar.xz, deps-maa -Recurse -Force
+          Write-Host "MaaDeps -> $dst OK"
+
+      - name: Configure MAA
+        shell: pwsh
+        working-directory: MaaAssistantArknights
+        run: |
+          cmake -B build --preset windows-publish-arm64 -DMAA_HASH_VERSION="$env:MAA_HASH_VERSION"
+
+      - name: Build MAA core
+        shell: pwsh
+        working-directory: MaaAssistantArknights
+        run: cmake --build --preset windows-publish-arm64 --parallel $env:NUMBER_OF_PROCESSORS
+
+      - name: Install MAA core
+        shell: pwsh
+        working-directory: MaaAssistantArknights
+        run: cmake --install build --prefix install --config RelWithDebInfo
+
+      - name: Merge MaaFramework runtime
+        shell: pwsh
+        run: |
+          # 控制单元 dll 依赖 MaaFramework.dll，整目录拷过来最省事
+          Copy-Item "MaaFramework/install/bin/*" "MaaAssistantArknights/install/" -Force -Recurse
+          Get-ChildItem "MaaAssistantArknights/install" -Filter *HarmonyOS* | Select-Object Name
+          foreach ($dll in @("MaaHarmonyOSControlUnit.dll", "MaaFramework.dll")) {
+            if (-not (Test-Path "MaaAssistantArknights/install/$dll")) { throw "install 里缺 $dll，运行时 LoadLibrary 会失败" }
+          }
+
+      - name: Generate global.json
+        shell: pwsh
+        run: |
+          '{"sdk":{"version":"10.0.302","rollForward":"disable"}}' |
+            Set-Content -Path "MaaAssistantArknights/global.json" -Encoding utf8
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: MaaAssistantArknights/global.json
+
+      - name: Publish WPF GUI
+        shell: pwsh
+        working-directory: MaaAssistantArknights
+        run: dotnet publish src/MaaWpfGui/MaaWpfGui.csproj -c Release -p:Platform=ARM64 -o install
+
+      - name: Organize install
+        shell: pwsh
+        run: |
+          $inst = "MaaAssistantArknights/install"
+          Remove-Item "$inst/*.pdb", "$inst/*.h", "$inst/*.bak" -Force -ErrorAction SilentlyContinue
+          Remove-Item "$inst/msvc-debug" -Recurse -Force -ErrorAction SilentlyContinue
+          if (-not (Test-Path "$inst/MAA.exe")) { throw "install 里没有 MAA.exe" }
+          if (-not (Test-Path "$inst/MaaCore.dll")) { throw "install 里没有 MaaCore.dll" }
+          Write-Host ("install 体积: {0:N1} MB" -f ((Get-ChildItem $inst -Recurse | Measure-Object Length -Sum).Sum / 1MB))
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "MaaAssistantArknights/install/*" -DestinationPath "MAA-$env:MAA_HASH_VERSION-win-arm64.zip" -Force
+          Write-Host ("zip 体积: {0:N1} MB" -f ((Get-Item "MAA-$env:MAA_HASH_VERSION-win-arm64.zip").Length / 1MB))
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: MAA-harmonyos-win-arm64
+          path: MAA-${{ env.MAA_HASH_VERSION }}-win-arm64.zip
+          compression-level: 0

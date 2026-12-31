@@ -1,0 +1,61 @@
+{
+    "SN-8": {
+        "algorithm": "JustReturn",
+        "sub": ["SN-OpenOpt", "SN-Chapter2", "SN-8@SideStoryStage"]
+    },
+    "SN-9": {
+        "algorithm": "JustReturn",
+        "sub": ["SN-OpenOpt", "SN-Chapter3", "SN-9@SideStoryStage"]
+    },
+    "SN-10": {
+        "algorithm": "JustReturn",
+        "sub": ["SN-OpenOpt", "SN-Chapter3", "SN-10@SideStoryStage"]
+    },
+    "SN-CustomStageNavFlag": {
+        "Doc": "愚人号采用多子地图板块，不走通用编号扫图与 SSReopen",
+        "algorithm": "JustReturn"
+    },
+    "SN-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["SN-OpenOcr", "SN-Open"]
+    },
+    "SN-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"]
+    },
+    "SN-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["愚人号", "蒙尘图册", "镜前映像"]
+    },
+    "SN-Chapter2": {
+        "action": "ClickSelf",
+        "algorithm": "OcrDetect",
+        "text": ["失落旗舰", "失落", "旗舰"],
+        "roi": [163, 417, 195, 125],
+        "preDelay": 2000,
+        "next": ["SN-Chapter2", "ChapterSwipeToTheRight"]
+    },
+    "SN-Chapter3": {
+        "action": "ClickSelf",
+        "algorithm": "OcrDetect",
+        "text": ["无名之海", "无名", "之海"],
+        "roi": [258, 503, 194, 123],
+        "preDelay": 2000,
+        "next": ["SN-Chapter3", "ChapterSwipeToTheLeft"]
+    },
+    "SN-8@SideStoryStage": {
+        "algorithm": "MatchTemplate",
+        "template": "SN-8.png",
+        "roi": [296, 93, 171, 195]
+    },
+    "SN-9@SideStoryStage": {
+        "algorithm": "MatchTemplate",
+        "template": "SN-9.png",
+        "roi": [610, 328, 176, 198]
+    },
+    "SN-10@SideStoryStage": {
+        "algorithm": "MatchTemplate",
+        "template": "SN-10.png",
+        "roi": [678, 220, 173, 200]
+    }
+}

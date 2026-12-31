@@ -1,0 +1,9 @@
+{
+    "ZT-OpenOcr": {
+        "text": ["츠빌링", "슈튀르메", "가을"]
+    },
+    "ZTChapterToZT": {
+        "ocrReplace": [[" ", ""]],
+        "text": ["쌍둥이", "둥이탑", "탑알현"]
+    }
+}

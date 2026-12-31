@@ -1,0 +1,25 @@
+{
+    "TD-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["TD-OpenOcr", "TD-Open"]
+    },
+    "TD-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "postDelay": 5000,
+        "next": ["TDChapterToTD"]
+    },
+    "TD-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["泡影苍霆", "泡影", "苍霆", "踏破泡影"],
+        "postDelay": 5000,
+        "next": ["TDChapterToTD"]
+    },
+    "TDChapterToTD": {
+        "action": "ClickSelf",
+        "template": "TDChapterToTD.png",
+        "roi": [950, 430, 300, 130],
+        "postDelay": 2000,
+        "next": ["#self", "Stop"]
+    }
+}

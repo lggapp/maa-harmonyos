@@ -1,0 +1,9 @@
+{
+    "SL-OpenOcr": {
+        "text": ["So Long", "Adele", "Home Away From Home", "Treasurehunting", "Siesta", "Surfing", "Lava"]
+    },
+    "SLChapterToSL": {
+        "text": ["A HOLIDAY", "AT THE HOT SPRINGS"],
+        "roi": [1046, 465, 198, 61]
+    }
+}

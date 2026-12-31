@@ -1,0 +1,9 @@
+{
+    "RS-OpenOcr": {
+        "text": ["銀心", "列車", "特快"]
+    },
+    "RSChapterToRS": {
+        "ocrReplace": [["月合", "月台"]],
+        "text": ["月台"]
+    }
+}

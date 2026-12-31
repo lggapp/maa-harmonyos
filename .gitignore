@@ -1,0 +1,15 @@
+# 构建产物
+**/build/
+**/install/
+**/MaaDeps/
+build/
+install/
+MaaDeps/
+
+# 依赖包与产物
+*.zip
+*.tar.xz
+
+# 系统
+.DS_Store
+Thumbs.db

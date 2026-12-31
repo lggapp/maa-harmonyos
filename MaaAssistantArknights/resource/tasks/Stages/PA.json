@@ -1,0 +1,26 @@
+{
+    "PA-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["PA-OpenOcr", "PA-Open"]
+    },
+    "PA-Open": {
+        "baseTask": "SS-Open",
+        "postDelay": 3000,
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["PAChapterToPA"]
+    },
+    "PA-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "postDelay": 3000,
+        "text": ["人们", "我们", "踏入新生黎明"],
+        "next": ["PAChapterToPA"]
+    },
+    "PAChapterToPA": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["告别天真年代"],
+        "postDelay": 2000,
+        "roi": [920, 595, 127, 36],
+        "next": ["#self", "Stop"]
+    }
+}

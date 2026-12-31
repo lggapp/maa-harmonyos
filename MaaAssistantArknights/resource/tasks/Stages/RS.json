@@ -1,0 +1,25 @@
+{
+    "RS-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["RS-OpenOcr", "RS-Open"]
+    },
+    "RS-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["RSChapterToRS"]
+    },
+    "RS-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["银心", "列车", "特快"],
+        "next": ["RSChapterToRS"]
+    },
+    "RSChapterToRS": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["站台"],
+        "preDelay": 1000,
+        "postDelay": 2000,
+        "roi": [1027, 443, 158, 137],
+        "next": ["#self", "Stop"]
+    }
+}

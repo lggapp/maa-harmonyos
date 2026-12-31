@@ -1,0 +1,145 @@
+From 9f1409b6a4fbf45fa36eb84bf95ade414e896621 Mon Sep 17 00:00:00 2001
+From: maa-harmonyos <dev@local>
+Date: Thu, 31 Dec 2026 18:44:58 +0800
+Subject: [PATCH] =?UTF-8?q?feat(gui):=20=E8=A7=A6=E6=8E=A7=E6=A8=A1?=
+ =?UTF-8?q?=E5=BC=8F=E4=B8=8B=E6=8B=89=E5=8F=AF=E9=80=89=20MaaFw=EF=BC=88?=
+ =?UTF-8?q?=E9=B8=BF=E8=92=99=20HDC=20+=20uinput=EF=BC=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+界面原先只有 MiniTouch/MaaTouch/Adb/ModAvd/WSA，core 早已支持
+"MaaFw" 字符串但 GUI 没有对应枚举值，用户无法从界面切到
+MaaFramework 控制单元。
+
+- TouchMode 枚举补 MaaFw = 7
+- ToCustomString 映射到 "MaaFw"，与 Assistant::set_instance_option 对齐
+- TouchModeList 增加下拉项
+- 五种语言补 Connection.TouchMode.MaaFw
+
+连接参数（control_unit / hdc_path / hdc_serial）仍走
+resource/config.json 的 connection extras。
+---
+ src/MaaUtils                                               | 2 +-
+ src/MaaWpfGui/Constants/Enums/TouchMode.cs                 | 7 +++++++
+ src/MaaWpfGui/Extensions/TouchModeExtensions.cs            | 1 +
+ src/MaaWpfGui/Res/Localizations/en-us.xaml                 | 1 +
+ src/MaaWpfGui/Res/Localizations/ja-jp.xaml                 | 1 +
+ src/MaaWpfGui/Res/Localizations/ko-kr.xaml                 | 1 +
+ src/MaaWpfGui/Res/Localizations/zh-cn.xaml                 | 1 +
+ src/MaaWpfGui/Res/Localizations/zh-tw.xaml                 | 1 +
+ .../Settings/ConnectSettingsUserControlModel.cs            | 3 ++-
+ 9 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/src/MaaUtils b/src/MaaUtils
+index f093a19..15159cd 160000
+--- a/src/MaaUtils
++++ b/src/MaaUtils
+@@ -1 +1 @@
+-Subproject commit f093a19d07db89f2a03bf0ec50c2061a49758783
++Subproject commit 15159cdc4c705fa00745a2fb265846bbe054be27
+diff --git a/src/MaaWpfGui/Constants/Enums/TouchMode.cs b/src/MaaWpfGui/Constants/Enums/TouchMode.cs
+index 296bd7c..d8a78ac 100644
+--- a/src/MaaWpfGui/Constants/Enums/TouchMode.cs
++++ b/src/MaaWpfGui/Constants/Enums/TouchMode.cs
+@@ -46,4 +46,11 @@ public enum TouchMode
+     /// WSA 增强触控（自动换算 WSA freeform 窗口坐标，优先 MaaTouch-WSA-extra，按需回退 Win32 宿主 AnchoredTouch，不回退 ADB）。
+     /// </summary>
+     WsaExtras = 6,
++
++    /// <summary>
++    /// MaaFw 控制单元触控（当前用于鸿蒙设备经 hdc + uinput 操控）。
++    /// 连接参数不在界面里配，取 resource/config.json 的 connection extras：
++    /// control_unit / hdc_path / hdc_serial / screencap_methods / input_methods。
++    /// </summary>
++    MaaFw = 7,
+ }
+diff --git a/src/MaaWpfGui/Extensions/TouchModeExtensions.cs b/src/MaaWpfGui/Extensions/TouchModeExtensions.cs
+index e40b4a7..1f0ef90 100644
+--- a/src/MaaWpfGui/Extensions/TouchModeExtensions.cs
++++ b/src/MaaWpfGui/Extensions/TouchModeExtensions.cs
+@@ -27,6 +27,7 @@ public static class TouchModeExtensions
+             TouchMode.MumuExtras => "MumuExtras",
+             TouchMode.ModAvdExtras => "ModAvdExtras",
+             TouchMode.WsaExtras => "WsaExtras",
++            TouchMode.MaaFw => "MaaFw",
+             _ => throw new ArgumentOutOfRangeException(nameof(touchMode), touchMode, null),
+         };
+     }
+diff --git a/src/MaaWpfGui/Res/Localizations/en-us.xaml b/src/MaaWpfGui/Res/Localizations/en-us.xaml
+index 1014ef3..19d96b9 100644
+--- a/src/MaaWpfGui/Res/Localizations/en-us.xaml
++++ b/src/MaaWpfGui/Res/Localizations/en-us.xaml
+@@ -966,6 +966,7 @@ Note:
+     <system:String x:Key="Connection.TouchMode.MumuExtras">MuMu Touch (Experimental)</system:String>
+     <system:String x:Key="Connection.TouchMode.Tip" xml:space="preserve">Unless no other touch mode works, ADB Input is not recommended (it is only for physical devices running an older OS version).&#10;ADB Input swipes tend to drift, so swipe speed is set very slow and swipe distances differ from other modes; it cannot be used in scenarios requiring precise coordinate control.</system:String>
+     <system:String x:Key="Connection.TouchMode.WsaExtras">WSA Touch (Experimental)</system:String>
++    <system:String x:Key="Connection.TouchMode.MaaFw">MaaFw Control Unit (HarmonyOS HDC + uinput)</system:String>
+     <system:String x:Key="Connection.TryToReconnectByAdb">Attempting to reconnect</system:String>
+     <system:String x:Key="Connection.TryToStartEmulator">Trying to start the emulator</system:String>
+     <system:String x:Key="Connection.TryToStartPcClient">Trying to start the PC client</system:String>
+diff --git a/src/MaaWpfGui/Res/Localizations/ja-jp.xaml b/src/MaaWpfGui/Res/Localizations/ja-jp.xaml
+index f167f6e..f368655 100644
+--- a/src/MaaWpfGui/Res/Localizations/ja-jp.xaml
++++ b/src/MaaWpfGui/Res/Localizations/ja-jp.xaml
+@@ -969,6 +969,7 @@ C:\Program Files\Netease\MuMuPlayer を入力してください。
+     <system:String x:Key="Connection.TouchMode.MumuExtras">MuMu タッチ (実験機能)</system:String>
+     <system:String x:Key="Connection.TouchMode.Tip" xml:space="preserve">他のタッチモードがいずれも利用できない場合を除き、ADB Input の選択は推奨されません（OS バージョンが古い物理デバイス向けの互換モードです）。&#10;ADB Input のスワイプはズレやすいため、スワイプ速度が非常に遅く設定され、スワイプ距離も他のモードと異なります。正確な座標制御が必要な場面では使用できません。</system:String>
+     <system:String x:Key="Connection.TouchMode.WsaExtras">WSA タッチ (実験機能)</system:String>
++    <system:String x:Key="Connection.TouchMode.MaaFw">MaaFw コントロールユニット（HarmonyOS HDC + uinput）</system:String>
+     <system:String x:Key="Connection.TryToReconnectByAdb">再接続を試みています</system:String>
+     <system:String x:Key="Connection.TryToStartEmulator">エミュレータを起動しようとしています</system:String>
+     <system:String x:Key="Connection.TryToStartPcClient">PC クライアントを起動しようとしています</system:String>
+diff --git a/src/MaaWpfGui/Res/Localizations/ko-kr.xaml b/src/MaaWpfGui/Res/Localizations/ko-kr.xaml
+index 9156628..caca573 100644
+--- a/src/MaaWpfGui/Res/Localizations/ko-kr.xaml
++++ b/src/MaaWpfGui/Res/Localizations/ko-kr.xaml
+@@ -967,6 +967,7 @@ C:\Program Files\Netease\MuMuPlayer으로 입력해야 합니다.
+     <system:String x:Key="Connection.TouchMode.MumuExtras">MuMu 터치 (실험적)</system:String>
+     <system:String x:Key="Connection.TouchMode.Tip" xml:space="preserve">다른 터치 모드를 모두 사용할 수 없는 경우를 제외하면 ADB Input 선택을 권장하지 않습니다(OS 버전이 낮은 물리적 기기 호환 전용).&#10;ADB Input 스와이프는 오프셋이 발생하기 쉬워 스와이프 속도가 매우 느리게 설정되고 스와이프 거리도 다른 모드와 다릅니다. 정확한 좌표 제어가 필요한 상황에서는 사용할 수 없습니다.</system:String>
+     <system:String x:Key="Connection.TouchMode.WsaExtras">WSA 터치 (실험적)</system:String>
++    <system:String x:Key="Connection.TouchMode.MaaFw">MaaFw 컨트롤 유닛 (HarmonyOS HDC + uinput)</system:String>
+     <system:String x:Key="Connection.TryToReconnectByAdb">재접속을 시도하고 있습니다</system:String>
+     <system:String x:Key="Connection.TryToStartEmulator">에뮬레이터를 시작하는 중입니다</system:String>
+     <system:String x:Key="Connection.TryToStartPcClient">PC 클라이언트를 시작하는 중입니다</system:String>
+diff --git a/src/MaaWpfGui/Res/Localizations/zh-cn.xaml b/src/MaaWpfGui/Res/Localizations/zh-cn.xaml
+index bac8799..32b0b79 100644
+--- a/src/MaaWpfGui/Res/Localizations/zh-cn.xaml
++++ b/src/MaaWpfGui/Res/Localizations/zh-cn.xaml
+@@ -966,6 +966,7 @@ C:\Program Files\Netease\MuMuPlayer。
+     <system:String x:Key="Connection.TouchMode.MumuExtras">MuMu 触控增强（实验功能）</system:String>
+     <system:String x:Key="Connection.TouchMode.Tip" xml:space="preserve">除非其他触控模式均无法使用，否则不建议选择 ADB Input（仅用于兼容系统版本过低的实体机设备）。&#10;ADB Input 的滑动容易拖飞，为此滑动速度会设置得非常慢，且滑动距离与其他模式不同，需要精确控制坐标的场景下无法使用。</system:String>
+     <system:String x:Key="Connection.TouchMode.WsaExtras">WSA 增强触控（实验功能）</system:String>
++    <system:String x:Key="Connection.TouchMode.MaaFw">MaaFw 控制单元（鸿蒙 HDC + uinput）</system:String>
+     <system:String x:Key="Connection.TryToReconnectByAdb">正在尝试重连</system:String>
+     <system:String x:Key="Connection.TryToStartEmulator">正在尝试启动模拟器</system:String>
+     <system:String x:Key="Connection.TryToStartPcClient">正在尝试启动 PC 客户端</system:String>
+diff --git a/src/MaaWpfGui/Res/Localizations/zh-tw.xaml b/src/MaaWpfGui/Res/Localizations/zh-tw.xaml
+index 0187c4b..759ccda 100644
+--- a/src/MaaWpfGui/Res/Localizations/zh-tw.xaml
++++ b/src/MaaWpfGui/Res/Localizations/zh-tw.xaml
+@@ -966,6 +966,7 @@ C:\Program Files\Netease\MuMuPlayer
+     <system:String x:Key="Connection.TouchMode.MumuExtras">MuMu 觸控增強（實驗功能）</system:String>
+     <system:String x:Key="Connection.TouchMode.Tip" xml:space="preserve">除非其他觸控模式均無法使用，否則不建議選擇 ADB Input（僅用於相容系統版本過低的實體機裝置）。&#10;ADB Input 的滑動容易拖飛，為此滑動速度會設定得非常慢，且滑動距離與其他模式不同，需要精確控制座標的場景下無法使用。</system:String>
+     <system:String x:Key="Connection.TouchMode.WsaExtras">WSA 增強觸控（實驗功能）</system:String>
++    <system:String x:Key="Connection.TouchMode.MaaFw">MaaFw 控制單元（鴻蒙 HDC + uinput）</system:String>
+     <system:String x:Key="Connection.TryToReconnectByAdb">正在嘗試重連</system:String>
+     <system:String x:Key="Connection.TryToStartEmulator">正在嘗試啟動模擬器</system:String>
+     <system:String x:Key="Connection.TryToStartPcClient">正在嘗試啟動 PC 客戶端</system:String>
+diff --git a/src/MaaWpfGui/ViewModels/UserControl/Settings/ConnectSettingsUserControlModel.cs b/src/MaaWpfGui/ViewModels/UserControl/Settings/ConnectSettingsUserControlModel.cs
+index e1e9d5d..dfa98b4 100644
+--- a/src/MaaWpfGui/ViewModels/UserControl/Settings/ConnectSettingsUserControlModel.cs
++++ b/src/MaaWpfGui/ViewModels/UserControl/Settings/ConnectSettingsUserControlModel.cs
+@@ -891,7 +891,8 @@ public class ConnectSettingsUserControlModel : PropertyChangedBase
+         (TouchMode.MaaTouch, "Connection.TouchMode.MaaTouch"),
+         (TouchMode.Adb, "Connection.TouchMode.AdbInput"),
+         (TouchMode.ModAvdExtras, "Connection.TouchMode.ModAvdExtras"),
+-        (TouchMode.WsaExtras, "Connection.TouchMode.WsaExtras"));
++        (TouchMode.WsaExtras, "Connection.TouchMode.WsaExtras"),
++        (TouchMode.MaaFw, "Connection.TouchMode.MaaFw"));
+ 
+     public bool IsAdbTouchMode() => TouchMode == TouchMode.Adb;
+ 
+-- 
+2.34.1
+

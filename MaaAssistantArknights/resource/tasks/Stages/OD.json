@@ -1,0 +1,25 @@
+{
+    "OD-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["OD-OpenOcr", "OD-Open"]
+    },
+    "OD-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["ODChapterToOD"]
+    },
+    "OD-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["源石尘行动", "源石", "石尘", "尘行", "备战训练"],
+        "next": ["ODChapterToOD"]
+    },
+    "ODChapterToOD": {
+        "algorithm": "OcrDetect",
+        "action": "ClickSelf",
+        "text": ["行动记录", "行动", "动记", "记录"],
+        "preDelay": 1000,
+        "postDelay": 2000,
+        "roi": [129, 235, 204, 131],
+        "next": ["#self", "Stop"]
+    }
+}

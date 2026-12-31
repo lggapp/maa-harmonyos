@@ -1,0 +1,8 @@
+{
+    "ZT-OpenOcr": {
+        "text": ["Zwilling", "sturme", "Herbst", "Die Gnade ist ewig", "Die Macht ist grimm"]
+    },
+    "ZTChapterToZT": {
+        "text": ["Zwillingsturme", "ZWILLINGSTURME", "Anbeten", "ANBETEN"]
+    }
+}

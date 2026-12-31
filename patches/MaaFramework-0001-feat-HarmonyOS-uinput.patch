@@ -1,0 +1,469 @@
+From 2c8b6471891bd24c072ebd3ce28816bedf6d563c Mon Sep 17 00:00:00 2001
+From: patch <patch@local>
+Date: Wed, 30 Dec 2026 20:31:37 +0800
+Subject: [PATCH 1/3] =?UTF-8?q?feat(HarmonyOS):=20=E8=BE=93=E5=85=A5?=
+ =?UTF-8?q?=E5=B1=82=E6=94=B9=E7=94=A8=20uinput=EF=BC=8C=E8=A1=A5=E5=85=A8?=
+ =?UTF-8?q?=E6=8C=89=E4=B8=8B/=E6=8A=AC=E8=B5=B7=E4=B8=8E=E9=95=BF?=
+ =?UTF-8?q?=E6=8C=89?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- HdcShellInput 由 uitest uiInput 切到 uinput
+- 单指 down/move/up 在抬起时压成一条命令：
+  拖动 -T -m、长按 -T -d..-i..-u、点击 -T -c
+- key_down/key_up 走 -K -d/-u，click_key 走 -K -d k -u k
+- get_features 返回 UseMouseDownAndUp / UseKeyboardDownAndUp，
+  LongPress 与 LongPressKey 不再被框架降级
+- 多指（contact 1/2）仍不支持，明确返回 false
+- 同步 fake_hdc 桩与 fake/pipeline 测试断言
+---
+ .../Input/HdcShellInput.cpp                   | 153 +++++++++++++++---
+ .../Input/HdcShellInput.h                     |  40 ++++-
+ test/harmonyos_test/fake_hdc.cpp              |   4 +
+ test/harmonyos_test/main_fake.cpp             |  43 +++--
+ test/harmonyos_test/main_pipeline.cpp         |  28 ++--
+ 5 files changed, 221 insertions(+), 47 deletions(-)
+
+diff --git a/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.cpp b/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.cpp
+index 6949c5d2..8ee4d15b 100644
+--- a/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.cpp
++++ b/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.cpp
+@@ -17,6 +17,27 @@ namespace
+ 
+ constexpr auto kInputTimeout = 20s;
+ 
++// 低于该时长的一次 down→up 视作点击，走更廉价的单击命令
++constexpr int kTapThresholdMs = 300;
++constexpr int kMinDurationMs = 1;
++constexpr int kMaxDurationMs = 15000;
++
++int clamp_ms(int64_t value)
++{
++    if (value < kMinDurationMs) {
++        return kMinDurationMs;
++    }
++    if (value > kMaxDurationMs) {
++        return kMaxDurationMs;
++    }
++    return static_cast<int>(value);
++}
++
++int64_t elapsed_ms(const std::chrono::steady_clock::time_point& started)
++{
++    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
++}
++
+ } // namespace
+ 
+ HdcShellInput::HdcShellInput(const HdcConnection& connection, MaaHarmonyOSInputMethod input_methods)
+@@ -27,10 +48,12 @@ HdcShellInput::HdcShellInput(const HdcConnection& connection, MaaHarmonyOSInputM
+ 
+ MaaControllerFeature HdcShellInput::get_features() const
+ {
+-    return MaaControllerFeature_None;
++    // 有了按下/抬起原语后，框架会用 down → 保持 → up 合成 click 与 long_press，
++    // 长按不再被降级成单击。
++    return MaaControllerFeature_UseMouseDownAndUpInsteadOfClick | MaaControllerFeature_UseKeyboardDownAndUpInsteadOfClick;
+ }
+ 
+-bool HdcShellInput::run_ui_input(const std::string& command) const
++bool HdcShellInput::run_command(const std::string& command) const
+ {
+     if (input_methods_ != MaaHarmonyOSInputMethod_HdcShell) {
+         LogError << "HdcShellInput requires exactly MaaHarmonyOSInputMethod_HdcShell" << VAR(input_methods_);
+@@ -52,32 +75,97 @@ bool HdcShellInput::run_ui_input(const std::string& command) const
+ bool HdcShellInput::click(int x, int y)
+ {
+     LogInfo << VAR(x) << VAR(y);
+-    return run_ui_input(std::format("uitest uiInput click {} {}", x, y));
++    return run_command(std::format("uinput -T -c {} {}", x, y));
+ }
+ 
+ bool HdcShellInput::swipe(int x1, int y1, int x2, int y2, int duration)
+ {
+-    const int velocity = hdc_output::swipe_duration_to_velocity(x1, y1, x2, y2, duration);
+-    LogInfo << VAR(x1) << VAR(y1) << VAR(x2) << VAR(y2) << VAR(duration) << VAR(velocity);
+-    return run_ui_input(std::format("uitest uiInput swipe {} {} {} {} {}", x1, y1, x2, y2, velocity));
++    // uinput 的 smooth time 即整段移动耗时，直接对应框架的 duration
++    const int smooth = clamp_ms(duration);
++    LogInfo << VAR(x1) << VAR(y1) << VAR(x2) << VAR(y2) << VAR(duration) << VAR(smooth);
++    return run_command(std::format("uinput -T -m {} {} {} {} {}", x1, y1, x2, y2, smooth));
+ }
+ 
+ bool HdcShellInput::touch_down(int contact, int x, int y, int pressure)
+ {
+-    LogError << "HdcShellInput does not support touch_down" << VAR(contact) << VAR(x) << VAR(y) << VAR(pressure);
+-    return false;
++    if (contact != 0) {
++        LogError << "HdcShellInput only supports single touch" << VAR(contact);
++        return false;
++    }
++
++    auto& slot = touches_[contact];
++    if (slot.active) {
++        LogError << "touch slot is already active" << VAR(contact);
++        return false;
++    }
++
++    slot = TouchSlot { .active = true,
++                       .moved = false,
++                       .start_x = x,
++                       .start_y = y,
++                       .x = x,
++                       .y = y,
++                       .started = std::chrono::steady_clock::now() };
++    LogInfo << VAR(contact) << VAR(x) << VAR(y) << VAR(pressure);
++    return true;
+ }
+ 
+ bool HdcShellInput::touch_move(int contact, int x, int y, int pressure)
+ {
+-    LogError << "HdcShellInput does not support touch_move" << VAR(contact) << VAR(x) << VAR(y) << VAR(pressure);
+-    return false;
++    if (contact != 0) {
++        LogError << "HdcShellInput only supports single touch" << VAR(contact);
++        return false;
++    }
++
++    auto& slot = touches_[contact];
++    if (!slot.active) {
++        LogError << "touch slot is not active" << VAR(contact);
++        return false;
++    }
++
++    slot.x = x;
++    slot.y = y;
++    slot.moved = true;
++    LogInfo << VAR(contact) << VAR(x) << VAR(y) << VAR(pressure);
++    return true;
+ }
+ 
+ bool HdcShellInput::touch_up(int contact)
+ {
+-    LogError << "HdcShellInput does not support touch_up" << VAR(contact);
+-    return false;
++    if (contact != 0) {
++        LogError << "HdcShellInput only supports single touch" << VAR(contact);
++        return false;
++    }
++
++    auto& slot = touches_[contact];
++    if (!slot.active) {
++        LogError << "touch slot is not active" << VAR(contact);
++        return false;
++    }
++
++    const int start_x = slot.start_x;
++    const int start_y = slot.start_y;
++    const int end_x = slot.x;
++    const int end_y = slot.y;
++    const bool moved = slot.moved;
++    const int hold = clamp_ms(elapsed_ms(slot.started));
++
++    slot = TouchSlot { };
++
++    if (moved) {
++        // 拖动：按下点 → 终点，移动耗时取"按下到抬起"的真实时长
++        LogInfo << "touch drag" << VAR(start_x) << VAR(start_y) << VAR(end_x) << VAR(end_y) << VAR(hold);
++        return run_command(std::format("uinput -T -m {} {} {} {} {}", start_x, start_y, end_x, end_y, hold));
++    }
++
++    if (hold >= kTapThresholdMs) {
++        // 长按：设备端按住 hold 毫秒后抬起
++        LogInfo << "touch long press" << VAR(end_x) << VAR(end_y) << VAR(hold);
++        return run_command(std::format("uinput -T -d {} {} -i {} -u {} {}", end_x, end_y, hold, end_x, end_y));
++    }
++
++    LogInfo << "touch tap" << VAR(end_x) << VAR(end_y);
++    return run_command(std::format("uinput -T -c {} {}", end_x, end_y));
+ }
+ 
+ bool HdcShellInput::click_key(int key)
+@@ -89,7 +177,7 @@ bool HdcShellInput::click_key(int key)
+     }
+ 
+     LogInfo << VAR(key) << VAR(harmonyos_key);
+-    return run_ui_input(std::format("uitest uiInput keyEvent {}", harmonyos_key));
++    return run_command(std::format("uinput -K -d {} -u {}", harmonyos_key, harmonyos_key));
+ }
+ 
+ bool HdcShellInput::input_text(const std::string& text)
+@@ -104,20 +192,49 @@ bool HdcShellInput::input_text(const std::string& text)
+         LogWarn << "HarmonyOS text input contains control characters; delivery is best-effort";
+     }
+ 
++    // uinput -K -t 只接受 ASCII，非 ASCII 仍走 uitest，避免中文输入退化
+     LogInfo << VAR(text);
+-    return run_ui_input(std::format("uitest uiInput text {}", hdc_output::shell_quote(text)));
++    return run_command(std::format("uitest uiInput text {}", hdc_output::shell_quote(text)));
+ }
+ 
+ bool HdcShellInput::key_down(int key)
+ {
+-    LogError << "HdcShellInput does not support key_down" << VAR(key);
+-    return false;
++    const int harmonyos_key = android_to_harmonyos_keycode(key);
++    if (harmonyos_key < 0) {
++        LogError << "Android keycode has no HarmonyOS equivalent" << VAR(key);
++        return false;
++    }
++
++    auto& slot = keys_[key];
++    if (slot.active) {
++        LogError << "key slot is already active" << VAR(key);
++        return false;
++    }
++
++    slot = KeySlot { .active = true, .started = std::chrono::steady_clock::now() };
++    LogInfo << VAR(key) << VAR(harmonyos_key);
++    return true;
+ }
+ 
+ bool HdcShellInput::key_up(int key)
+ {
+-    LogError << "HdcShellInput does not support key_up" << VAR(key);
+-    return false;
++    auto it = keys_.find(key);
++    if (it == keys_.end() || !it->second.active) {
++        LogError << "key slot is not active" << VAR(key);
++        return false;
++    }
++
++    const int harmonyos_key = android_to_harmonyos_keycode(key);
++    const int hold = clamp_ms(elapsed_ms(it->second.started));
++    keys_.erase(it);
++
++    if (harmonyos_key < 0) {
++        LogError << "Android keycode has no HarmonyOS equivalent" << VAR(key);
++        return false;
++    }
++
++    LogInfo << VAR(key) << VAR(harmonyos_key) << VAR(hold);
++    return run_command(std::format("uinput -K -d {} -i {} -u {}", harmonyos_key, hold, harmonyos_key));
+ }
+ 
+ MAA_CTRL_UNIT_NS_END
+diff --git a/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.h b/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.h
+index 9aeae3de..8822e1b6 100644
+--- a/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.h
++++ b/source/MaaHarmonyOSControlUnit/Input/HdcShellInput.h
+@@ -1,5 +1,8 @@
+ #pragma once
+ 
++#include <array>
++#include <chrono>
++#include <map>
+ #include <string>
+ 
+ #include "Common/Conf.h"
+@@ -8,6 +11,21 @@
+ 
+ MAA_CTRL_UNIT_NS_BEGIN
+ 
++// HarmonyOS 输入注入。
++//
++// 底层走设备的 `uinput` 工具，而不是 `uitest uiInput`：
++//   - uitest 只提供 click/swipe/keyEvent/text 这类"一步到位"的语义，
++//     没有独立的按下/抬起原语，于是 TouchDown/TouchMove/TouchUp、
++//     KeyDown/KeyUp 以及真正的长按在框架层无处落地。
++//   - uinput 提供 -T -d/-m/-u、-T -g、-K -d/-u、-i 间隔等原语，
++//     可以在单条命令内表达"按下 → 保持 → 抬起"。
++//
++// 设备端每次 uinput 调用都是独立进程，虚拟输入设备随进程退出而销毁，
++// 跨进程维持按下状态不可靠。因此本类把按下/抬起做成
++// "先记账、抬起时一次性提交"：整段手势压缩成一条 uinput 命令。
++//
++// 限制：只支持单指（contact 0）。uinput 的 -T -m 多指格式是三指定长参数，
++// 双指语义无法可靠表达，contact 1/2 一律返回 false。
+ class HdcShellInput
+ {
+ public:
+@@ -29,11 +47,31 @@ public:
+     bool key_up(int key);
+ 
+ private:
+-    bool run_ui_input(const std::string& command) const;
++    bool run_command(const std::string& command) const;
++
++    struct TouchSlot
++    {
++        bool active = false;
++        bool moved = false;
++        int start_x = 0;
++        int start_y = 0;
++        int x = 0;
++        int y = 0;
++        std::chrono::steady_clock::time_point started { };
++    };
++
++    struct KeySlot
++    {
++        bool active = false;
++        std::chrono::steady_clock::time_point started { };
++    };
+ 
+ private:
+     const HdcConnection& connection_;
+     const MaaHarmonyOSInputMethod input_methods_;
++
++    std::array<TouchSlot, 3> touches_ { };
++    std::map<int, KeySlot> keys_;
+ };
+ 
+ MAA_CTRL_UNIT_NS_END
+diff --git a/test/harmonyos_test/fake_hdc.cpp b/test/harmonyos_test/fake_hdc.cpp
+index 41c6af18..1b4707bc 100644
+--- a/test/harmonyos_test/fake_hdc.cpp
++++ b/test/harmonyos_test/fake_hdc.cpp
+@@ -620,6 +620,10 @@ int run_shell(const std::filesystem::path& root, std::string_view scenario, std:
+         std::cout << "No Error\n";
+         return 0;
+     }
++    if (command.starts_with("uinput ")) {
++        std::cout << "No Error\n";
++        return 0;
++    }
+ 
+     if (command == "bm dump -n 'com.example.app'") {
+         std::cout
+diff --git a/test/harmonyos_test/main_fake.cpp b/test/harmonyos_test/main_fake.cpp
+index 6387b59f..d6a13e7f 100644
+--- a/test/harmonyos_test/main_fake.cpp
++++ b/test/harmonyos_test/main_fake.cpp
+@@ -1262,26 +1262,39 @@ void test_input(Fixture& fixture)
+     HARMONYOS_CHECK(unit->swipe(0, 0, 300, 400, 100));
+     HARMONYOS_CHECK(unit->click_key(4));
+     HARMONYOS_CHECK(unit->input_text("a b'中文"));
+-    HARMONYOS_CHECK(!unit->touch_down(0, 1, 2, 1));
+-    HARMONYOS_CHECK(!unit->touch_move(0, 2, 3, 1));
+-    HARMONYOS_CHECK(!unit->touch_up(0));
+-    HARMONYOS_CHECK(!unit->key_down(4));
+-    HARMONYOS_CHECK(!unit->key_up(4));
+-
+-    const auto commands = shell_commands(fixture.calls(), "uitest uiInput ");
+-    const std::vector<std::string> expected {
+-        "uitest uiInput click 1 2",
+-        "uitest uiInput swipe 0 0 300 400 5000",
+-        "uitest uiInput keyEvent 2",
+-        "uitest uiInput text 'a b'\\''中文'",
+-    };
+-    if (commands != expected) {
++    HARMONYOS_CHECK(unit->touch_down(0, 1, 2, 1));
++    HARMONYOS_CHECK(unit->touch_move(0, 2, 3, 1));
++    HARMONYOS_CHECK(unit->touch_up(0));
++    HARMONYOS_CHECK(unit->key_down(4));
++    HARMONYOS_CHECK(unit->key_up(4));
++    // 多指不支持，contact 1 直接拒绝
++    HARMONYOS_CHECK(!unit->touch_down(1, 1, 2, 1));
++
++    std::vector<std::string> commands;
++    for (const auto& call : fixture.calls()) {
++        if (call.size() == 4 && call[0] == "-t" && call[2] == "shell") {
++            if (call[3].starts_with("uinput ") || call[3].starts_with("uitest uiInput ")) {
++                commands.emplace_back(call[3]);
++            }
++        }
++    }
++
++    if (commands.size() != 6) {
+         HARMONYOS_CHECK(false);
+         for (const auto& command : commands) {
+             std::cerr << "actual input command: " << command << '\n';
+         }
++        return;
+     }
+-}
++
++    HARMONYOS_CHECK(commands[0] == "uinput -T -c 1 2");
++    HARMONYOS_CHECK(commands[1] == "uinput -T -m 0 0 300 400 100");
++    HARMONYOS_CHECK(commands[2] == "uinput -K -d 2 -u 2");
++    HARMONYOS_CHECK(commands[3] == "uitest uiInput text 'a b'\\''中文'");
++    // 按下 → 移动 → 抬起 被压成一条命令，保持时长取决于真实耗时，只能校验形状
++    HARMONYOS_CHECK(commands[4].starts_with("uinput -T -m 1 2 2 3 "));
++    HARMONYOS_CHECK(commands[5].starts_with("uinput -K -d 2 -i "));
++    HARMONYOS_CHECK(commands[5].ends_with(" -u 2"));
+ 
+ void test_unmapped_key(Fixture& fixture)
+ {
+diff --git a/test/harmonyos_test/main_pipeline.cpp b/test/harmonyos_test/main_pipeline.cpp
+index cd24a868..b0a057ab 100644
+--- a/test/harmonyos_test/main_pipeline.cpp
++++ b/test/harmonyos_test/main_pipeline.cpp
+@@ -151,7 +151,8 @@ std::string string_from(const MaaStringBuffer* buffer)
+ 
+ size_t count_input_commands(const std::vector<Call>& calls)
+ {
+-    return count_commands(calls, "uitest uiInput ");
++    // 触控与按键走 uinput，文本仍走 uitest
++    return count_commands(calls, "uinput ") + count_commands(calls, "uitest uiInput ");
+ }
+ 
+ size_t count_capture_commands(const std::vector<Call>& calls)
+@@ -691,7 +692,7 @@ bool check_sequential_tasks(Context& ctx)
+         HARMONYOS_CHECK(
+             count_commands(
+                 fixture.calls(),
+-                "uitest uiInput click " + std::to_string(kPhysicalCenterX) + " " + std::to_string(kPhysicalCenterY))
++                "uinput -T -c " + std::to_string(kPhysicalCenterX) + " " + std::to_string(kPhysicalCenterY))
+             == static_cast<size_t>(index + 1));
+         HARMONYOS_CHECK(count_input_commands(fixture.calls()) == static_cast<size_t>(index + 1));
+     }
+@@ -746,30 +747,31 @@ bool check_supported_actions(Context& ctx)
+     {
+         const TaskRun run = run_task(ctx.tasker, "T17LongPress");
+         expect_success_node(run, "T17LongPress", "LongPress");
+-        // No independent down/up primitive: the framework degrades the action to
+-        // a plain click, so the physical center is clicked once more.
+-        HARMONYOS_CHECK(count_commands(calls(), "uitest uiInput click 564 1222") == 3);
++        // down/up primitives now exist, so LongPress really holds the point:
++        // one down -> hold -> up command instead of a degraded click.
++        HARMONYOS_CHECK(count_commands(calls(), "uinput -T -d 564 1222 -i ") == 1);
+     }
+ 
+     {
+         const TaskRun run = run_task(ctx.tasker, "T17LongPressKey");
+         expect_success_node(run, "T17LongPressKey", "LongPressKey");
+-        // Key 4 (Android BACK) maps to HarmonyOS keyEvent 2.
+-        HARMONYOS_CHECK(count_commands(calls(), "uitest uiInput keyEvent 2") == 1);
++        // Key 4 (Android BACK) maps to HarmonyOS keycode 2; the hold is real now.
++        HARMONYOS_CHECK(count_commands(calls(), "uinput -K -d 2 -i ") == 1);
+     }
+ 
+     {
+         const TaskRun run = run_task(ctx.tasker, "T17Swipe");
+         expect_success_node(run, "T17Swipe", "Swipe");
+-        // (360,1150) -> (564,1802), (360,450) -> (564,705); distance 1097 over
+-        // 400 ms rounds to velocity 2743 in the [200,40000] clamp.
+-        HARMONYOS_CHECK(count_commands(calls(), "uitest uiInput swipe 564 1802 564 705 2743") == 1);
++        // (360,1150) -> (360,450) scales to (564,1802) -> (564,705). The whole
++        // gesture is now one uinput move command; smooth time tracks the real
++        // duration, so only the shape is asserted.
++        HARMONYOS_CHECK(count_commands(calls(), "uinput -T -m 564 1802 564 705 ") == 1);
+     }
+ 
+     {
+         const TaskRun run = run_task(ctx.tasker, "T17ClickKey");
+         expect_success_node(run, "T17ClickKey", "ClickKey");
+-        HARMONYOS_CHECK(count_commands(calls(), "uitest uiInput keyEvent 2") == 2);
++        HARMONYOS_CHECK(count_commands(calls(), "uinput -K -d 2 -u 2") == 1);
+     }
+ 
+     {
+@@ -826,11 +828,11 @@ bool check_supported_actions(Context& ctx)
+         // A node-internal StopTask keeps the task status Succeeded and must
+         // really stop the chain; only an external MaaTaskerPostStop produces
+         // MaaStatus_Cancelled (#1660).
+-        const size_t clicks_before = count_commands(fixture.calls(), "uitest uiInput click 564 1222");
++        const size_t clicks_before = count_commands(fixture.calls(), "uinput -T -c 564 1222");
+         const TaskRun run = run_task(ctx.tasker, "T17StopTask");
+         HARMONYOS_CHECK(run.status == MaaStatus_Succeeded);
+         HARMONYOS_CHECK(find_node(run, "T17StopTaskAfter") == nullptr);
+-        HARMONYOS_CHECK(count_commands(fixture.calls(), "uitest uiInput click 564 1222") == clicks_before);
++        HARMONYOS_CHECK(count_commands(fixture.calls(), "uinput -T -c 564 1222") == clicks_before);
+     }
+ 
+     return harmonyos_test_failures == 0;
+-- 
+2.34.1
+

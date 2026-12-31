@@ -1,0 +1,24 @@
+{
+    "FC-OpenOpt": {
+        "algorithm": "JustReturn",
+        "next": ["FC-OpenOcr", "FC-Open"]
+    },
+    "FC-OpenOcr": {
+        "baseTask": "SS-OpenOcr",
+        "text": ["照我以火", "记忆灰烬"],
+        "next": ["FCChapterToFC"]
+    },
+    "FC-Open": {
+        "baseTask": "SS-Open",
+        "template": ["StageSideStory.png", "StageActivity.png"],
+        "next": ["FCChapterToFC"]
+    },
+    "FCChapterToFC": {
+        "action": "ClickSelf",
+        "algorithm": "OcrDetect",
+        "text": ["荒烟林沼"],
+        "roi": [1054, 405, 202, 130],
+        "postDelay": 2000,
+        "next": ["#self", "Stop"]
+    }
+}
