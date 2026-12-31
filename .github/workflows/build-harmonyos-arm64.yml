@@ -105,7 +105,11 @@ jobs:
         shell: pwsh
         working-directory: MaaAssistantArknights
         run: |
-          cmake -B build --preset windows-publish-arm64 -DMAA_HASH_VERSION="$env:MAA_HASH_VERSION"
+          # 关掉 BUILD_WPF_GUI：VS 生成器会顺带编 MaaWpfGui.csproj，
+          # 那时 NuGet 还没 restore，直接 NETSDK1004。界面交给后面的 dotnet publish。
+          cmake -B build --preset windows-publish-arm64 `
+            -DMAA_HASH_VERSION="$env:MAA_HASH_VERSION" `
+            -DBUILD_WPF_GUI=OFF
 
       - name: Build MAA core
         shell: pwsh
