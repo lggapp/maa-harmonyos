@@ -55,7 +55,9 @@ jobs:
         shell: pwsh
         working-directory: MaaFramework
         run: |
-          # 只留鸿蒙 + Windows/ADB 这些 MAA 会用的控制器。
+          # 只留鸿蒙 + Win32 这些 MAA 会用的控制器。MAA 有自己的 AdbController，
+          # 不需要 framework 的 ADB 控制单元；而它依赖 3rdparty/EmulatorExtras 里的
+          # LD/MuMu 头文件，那个子模块没随源码打包。
           # iOS 要 3rdparty/XDeviceBridge、浏览器要 IXWebSocket，都没随源码打包，必须关。
           cmake --preset "MSVC 2022 ARM" `
             -DCMAKE_SYSTEM_VERSION="10.0.26100.0" `
@@ -66,6 +68,7 @@ jobs:
             -DWITH_BROWSER_CONTROLLER=OFF `
             -DWITH_PLAYCOVER_CONTROLLER=OFF `
             -DWITH_IOS_CONTROLLER=OFF `
+            -DWITH_ADB_CONTROLLER=OFF `
             -DWITH_MACOS_CONTROLLER=OFF `
             -DWITH_LINUX_CONTROLLER=OFF
 
